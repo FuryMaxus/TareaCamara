@@ -23,26 +23,42 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.ViewModel
 import com.example.tareacamara.ui.components.ImagenInteligente
 import com.example.tareacamara.viewmodel.PerfilViewModel
 import java.io.File
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
-fun PerfilScreen(viewModel: PerfilViewModel){
+fun PerfilScreen(){
+
+    val perfilViewModel: PerfilViewModel = viewModel()
+
     val contexto = LocalContext.current
-    val uri by viewModel.imagenUri.collectAsState()
+
+    var tienePermisoCamara by remember { mutableStateOf(false) }
+
+    val uri by perfilViewModel.imagenUri.collectAsState()
     var fotoUri by remember{ mutableStateOf<Uri?>(null) }
+
+
+    val launcherPermisoCamara = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        tienePermisoCamara = isGranted
+    }
+
 
     val launcherGaleria = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uriSeleccionada ->
-        viewModel.actualizarDesdeGaleria(uriSeleccionada)
+        perfilViewModel.actualizarDesdeGaleria(uriSeleccionada)
     }
 
     val launcherCamara = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { exito ->
-        if(exito) viewModel.actualizarDesdeCamara(fotoUri)
+        if(exito) perfilViewModel.actualizarDesdeCamara(fotoUri)
     }
 
     Column(
@@ -54,7 +70,7 @@ fun PerfilScreen(viewModel: PerfilViewModel){
 
         Spacer(Modifier.height(24.dp))
 
-        Button(onClick = {launcherGaleria.launch("image/")}) {
+        Button(onClick = {launcherGaleria.launch("image/*")}) {
             Text("Seleccionar desde Galeria")
         }
 
@@ -62,14 +78,18 @@ fun PerfilScreen(viewModel: PerfilViewModel){
 
         Button(
             onClick = {
-                val archivo = crearArchivoImagen(contexto)
-                val uriTemp = FileProvider.getUriForFile(
-                    contexto,
-                    "${contexto.packageName}.provider",
-                    archivo
-                )
-                fotoUri = uriTemp
-                launcherCamara.launch(uriTemp)
+                if (tienePermisoCamara) {
+                    val archivo = crearArchivoImagen(contexto)
+                    val uriTemp = FileProvider.getUriForFile(
+                        contexto,
+                        "${contexto.packageName}.provider",
+                        archivo
+                    )
+                    fotoUri = uriTemp
+                    launcherCamara.launch(uriTemp)
+                } else {
+                    launcherPermisoCamara.launch(android.Manifest.permission.CAMERA)
+                }
             }
         ) {
             Text("Tomar foto con camara")
